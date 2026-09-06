@@ -1,52 +1,32 @@
-name: Build GBA ROM
+name: Build CrystalDust
 
 on:
   push:
-    branches:
-      - main
-      - progrees
-  workflow_dispatch:
+    branches: [ "progrees" ]
+  pull_request:
+    branches: [ "progrees" ]
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-      
     steps:
-      - name: Checkout repository
+      - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          ref: progrees
 
-      - name: Install dependencies
+      - name: Install Host Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential gcc-arm-none-eabi binutils-arm-none-eabi libpng-dev pkg-config libz-dev
+          sudo apt-get install -y build-essential libpng-dev pkg-config git
 
-      - name: Verify Environment
-        run: |
-          # This step will stop the build immediately if the compiler is missing
-          if [ ! -f "tools/agbcc/agbcc" ]; then
-            echo "ERROR: 'tools/agbcc/agbcc' binary is missing from your repository!"
-            echo "You must upload the agbcc executable to your tools/agbcc/ folder."
-            exit 1
-          fi
-          mkdir -p tools/agbcc/bin
-          cp tools/agbcc/agbcc tools/agbcc/bin/agbcc
-          chmod +x tools/agbcc/bin/agbcc
-
-      - name: Build ROM
-        run: |
-          export PATH="$(pwd)/tools:$PATH"
-          make clean
-          make -j$(nproc) CC=arm-none-eabi-gcc \
-                        CXX=arm-none-eabi-g++ \
-                        AS=arm-none-eabi-as \
-                        LD=arm-none-eabi-ld \
-                        OBJCOPY=arm-none-eabi-objcopy \
-                        CPPFLAGS="-Iinclude"
-        
-      - name: Upload ROM artifact
-        uses: actions/upload-artifact@v4
+      - name: Setup ARM GCC 10
+        uses: carlosperate/arm-none-eabi-gcc-action@v1
         with:
-          name: rom-artifact
-          path: "*.gba"
+          release: '10.3-2021.10'
+
+      - name: Build Modern ROM
+        run: |
+          arm-none-eabi-gcc --version
+          make modern -j$(nproc)
